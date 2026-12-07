@@ -1,0 +1,94 @@
+x-app: &app
+  restart: on-failure
+  environment: &app-env
+    CONFIG_URL: http://config-service:8888
+    EUREKA_URL: http://discovery-service:8761/eureka/
+    AXON_SERVER: axon-server:8124
+
+services:
+  axon-server:
+    image: axoniq/axonserver:2024.2.6
+    environment:
+      AXONIQ_AXONSERVER_STANDALONE: "true"
+    volumes:
+      - axon-data:/axonserver/data
+      - axon-events:/axonserver/events
+
+  discovery-service:
+    build:
+      context: .
+      args:
+        MODULE: discovery-service
+
+  config-service:
+    build:
+      context: .
+      args:
+        MODULE: config-service
+
+  gateway-service:
+    <<: *app
+    build:
+      context: .
+      args:
+        MODULE: gateway-service
+    depends_on:
+      - config-service
+      - discovery-service
+
+  beneficiary-service:
+    <<: *app
+    build:
+      context: .
+      args:
+        MODULE: beneficiary-service
+    volumes:
+      - beneficiary-data:/app/.data
+    depends_on:
+      - config-service
+      - discovery-service
+      - axon-server
+
+  transfer-service:
+    <<: *app
+    build:
+      context: .
+      args:
+        MODULE: transfer-service
+    volumes:
+      - transfer-data:/app/.data
+    depends_on:
+      - config-service
+      - discovery-service
+      - axon-server
+
+  chat-bot-service:
+    <<: *app
+    build:
+      context: .
+      args:
+        MODULE: chat-bot-service
+    environment:
+      <<: *app-env
+      BENEFICIARY_URL: http://beneficiary-service:8081
+      TRANSFER_URL: http://transfer-service:8082
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-local}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+    depends_on:
+      - config-service
+      - discovery-service
+      - beneficiary-service
+      - transfer-service
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:80"
+    depends_on:
+      - gateway-service
+
+volumes:
+  axon-data:
+  axon-events:
+  beneficiary-data:
+  transfer-data:
