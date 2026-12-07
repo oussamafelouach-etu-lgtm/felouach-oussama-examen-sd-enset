@@ -16,6 +16,7 @@ import static org.axonframework.modelling.command.AggregateLifecycle.apply;
 public class TransferAggregate {
     @AggregateIdentifier
     private UUID id;
+    private TransferStatus status;
 
     protected TransferAggregate() {}
 
@@ -33,6 +34,21 @@ public class TransferAggregate {
     @EventSourcingHandler
     public void on(TransferCreated event) {
         id = event.id();
+        status = event.status();
+    }
+
+    @CommandHandler
+    public void handle(ChangeTransferStatus command) {
+        if (status != TransferStatus.PENDING || command.status() == null
+                || command.status() == TransferStatus.PENDING) {
+            throw new IllegalStateException("Transition de virement interdite.");
+        }
+        apply(new TransferStatusChanged(id, command.status()));
+    }
+
+    @EventSourcingHandler
+    public void on(TransferStatusChanged event) {
+        status = event.status();
     }
 
     private boolean hasFunds(String sourceRib, BigDecimal amount) {
