@@ -7,9 +7,14 @@ x-app: &app
 
 services:
   axon-server:
+    hostname: ${AXON_NODE_HOSTNAME:-axon-server}
     image: axoniq/axonserver:2024.2.6
+    networks:
+      default:
+        aliases:
+          - ${AXON_NODE_HOSTNAME:-axon-server}
     environment:
-      AXONIQ_AXONSERVER_STANDALONE: "true"
+      axoniq.axonserver.standalone: "true"
     volumes:
       - axon-data:/axonserver/data
       - axon-events:/axonserver/events
