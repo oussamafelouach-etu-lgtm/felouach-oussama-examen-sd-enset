@@ -9,8 +9,15 @@ async function api(path, method = 'GET', data) {
     body: data ? JSON.stringify(data) : undefined,
   });
   const body = await response.text();
-  const result = body ? JSON.parse(body) : null;
-  if (!response.ok) throw new Error(result?.message || 'Requête refusée (' + response.status + ').');
+  const isJson = response.headers.get('content-type')?.includes('json');
+  const result = body && isJson ? JSON.parse(body) : null;
+  if (!response.ok) {
+    const fallback = response.status >= 500
+      ? 'Service indisponible (HTTP ' + response.status + '). Réessayez dans quelques instants.'
+      : 'Requête refusée (HTTP ' + response.status + ').';
+    throw new Error(result?.message || fallback);
+  }
+  if (body && !isJson) throw new Error('Réponse inattendue de la passerelle.');
   return result;
 }
 
