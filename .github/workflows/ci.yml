@@ -29,6 +29,17 @@ jobs:
       - run: docker compose config --quiet
       - name: Déployer la pile de validation
         run: docker compose up --build -d
+      - name: Attendre le contexte Axon
+        timeout-minutes: 6
+        run: |
+          for attempt in {1..60}; do
+            if docker compose exec -T frontend wget -q -T 4 -O - http://axon-server:8024/v1/public/me | jq -e '(.storageContextNames // []) | index("default") != null' > /dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Le contexte Axon default est indisponible." >&2
+          exit 1
       - name: Tester les commandes, les projections et MCP
         run: bash .github/smoke-test.sh
       - if: failure()
